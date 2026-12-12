@@ -123,3 +123,31 @@ async def test_removed_stock(monkeypatch):
     assert result == {}
     assert stocks.errors == {}
 ```
+
+## Cartes et automatisations
+
+### HA-07 · P2 · Sélection explicite du compte
+
+frontend/feedrion-cards.js L1312 et 1481 appelle mark_episode_watched et mark_movie_watched sans config_entry_id. services.py L39–48 refuse une action ambiguë quand deux comptes sont chargés. Le bouton redevient actif sans message. Résoudre l’entrée depuis le registre de l’entité affichée, transmettre son ID pour les deux actions, conserver le refus côté serveur et afficher une erreur traduite si impossible. Ne jamais choisir arbitrairement la première entrée. Vérifier deux comptes A et B, carte sur B, seul B reçoit l’action, puis retirer B et vérifier qu’A ne reçoit rien. Même garde pour les sélecteurs de cartes si une entité explicitement choisie disparaît, notamment météo L1558–1561.
+
+### HA-08 · P2 · Prévision tardive
+
+frontend/feedrion-cards.js L1564–1617. Le désabonnement est asynchrone. Un ancien message peut remplacer la prévision du nouveau lieu, un ancien rejet peut effacer _subscribedTo. Capturer une génération par abonnement et l’identité de connexion, invalider à chaque changement et à la déconnexion. Déclencher aussi la réévaluation dans setConfig. Tester deux promesses résolues en ordre inverse et une ancienne notification après déconnexion. Vérifier un seul abonnement courant, aucune prévision de l’ancien lieu. Le cas nécessite un essai du composant dans le navigateur.
+
+### HA-09 · P2 · Plages d’épisodes
+
+frontend/feedrion-cards.js L850–865. Deux épisodes de la même saison le même jour ne sont pas forcément consécutifs. Grouper seulement si les numéros sont entiers et le suivant vaut number_to + 1. Garder l’ordre de diffusion et le jour local. Tests proposés dans tests/js/review.test.cjs, deux échecs et un témoin réussi sous Node 24.22.3.
+
+```javascript
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const cards = require("../../custom_components/feedrion/frontend/feedrion-cards.js");
+for (const [numbers, expected] of [[[2, 4], 2], [[2, 3], 1], [[4, 2], 2]]) {
+  test("grouping " + numbers, () => {
+    const rows = numbers.map(number => ({
+      show_id: 1, season: 2, aired: "2026-10-28", number
+    }));
+    assert.equal(cards.groupUpcoming(rows).length, expected);
+  });
+}
+```
