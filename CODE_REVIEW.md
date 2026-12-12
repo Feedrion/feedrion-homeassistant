@@ -262,3 +262,52 @@ async def test_quote_budget(hass, entry, monkeypatch, restart):
 ### Complément HA-03 · API et client
 
 Même en sérialisant les polls locaux, deux pages consécutives peuvent transporter le même article si une insertion a lieu pendant la construction de la réponse. Le cas a été reproduit séparément dans le backend sur SQLite et PostgreSQL. Vérifier les deux côtés avec une seule insertion entre lecture du maximum et sélection. Garder deux notifications distinctes si deux alertes légitimes portent sur le même article. Préférer un identifiant d’événement stable fourni par le serveur à une mémoire sans limite des articles reçus.
+
+### HA-01 et HA-05 · Changement de fournisseur et isolation d’une cotation
+
+Le test soumet les options de l’ancien fournisseur avec pour seule modification le nom du nouveau. Le gestionnaire accepte la même clé. Le test vérifie la décision de validation, sans prétendre qu’une clé réelle a été envoyée ou que toutes les interfaces conservent le champ. Retirer la clé des valeurs suggérées, conserver une clé existante uniquement pour son fournisseur, demander une nouvelle valeur en cas de changement. Ne jamais journaliser la valeur ou l’inclure dans un message de validation.
+
+Dans stocks.py L48–57 les deux dates synthétiques hors plage lèvent OverflowError. Un retour fournisseur mal formé peut interrompre les demandes suivantes. Intercepter les erreurs de conversion et de plage au niveau du parseur. Retourner une date inconnue si le prix reste valide, ou une erreur métier générique limitée au titre concerné.
+
+Tests proposés dans tests/test_review_provider.py. Trois échecs cibles supplémentaires.
+
+```python
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from custom_components.feedrion import config_flow as cf
+from custom_components.feedrion.stocks import QuoteError, parse_twelvedata
+
+
+async def test_key_cannot_follow_provider_change():
+    previous = {"stock_provider": "eodhd", "stock_api_key": "fake_A"}
+    client = SimpleNamespace(catalog=AsyncMock(return_value={}))
+    entry = SimpleNamespace(options=previous, runtime_data=SimpleNamespace(client=client))
+    flow = SimpleNamespace(config_entry=entry,
+                           async_show_form=lambda **kw: kw,
+                           async_create_entry=lambda **kw: kw)
+    result = await cf.FeedrionOptionsFlow.async_step_init(
+        flow, {**previous, "stock_provider": "twelvedata"})
+    assert result.get("errors", {}).get("stock_api_key") == "key_required"
+
+
+@pytest.mark.parametrize("timestamp", [10**30, -10**30])
+def test_bad_timestamp_is_local(timestamp):
+    try:
+        quote = parse_twelvedata({"timestamp": timestamp, "close": "10"})
+    except QuoteError:
+        return
+    assert quote.as_of is None
+```
+
+### HA-11 · P2 · Versions transitives des outils de test
+
+La consultation OSV par nom et version ne remonte pas d’avis pour les deux dépendances npm directes des captures ni pour la référence directe de requirements_test.txt. Sur les 152 distributions de l’environnement Python de test, Home Assistant 2026.10.4 épingle Pillow 12.3.0 et orjson 3.11.9, toutes deux signalées. Exemples à examiner dans la prochaine mise à niveau de la fixture HA : [Pillow GHSA-22hg-r758-rrw9](https://osv.dev/vulnerability/GHSA-22hg-r758-rrw9), corrigé dans 13.0.0 pour cet avis, et [PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403), [4405](https://osv.dev/vulnerability/PYSEC-2026-4405), [4406](https://osv.dev/vulnerability/PYSEC-2026-4406) pour orjson. Les identifiants peuvent être des alias.
+
+Le manifeste du composant déclare une liste requirements vide et le composant n’importe directement aucune de ces deux bibliothèques. La version installée chez les utilisateurs est inconnue. Mettre à jour la version de pytest-homeassistant-custom-component dans une branche dédiée, vérifier les versions résolues, réinterroger OSV, rejouer les 37 tests initiaux puis HACS et hassfest. Éviter de forcer individuellement une version incompatible avec les contraintes de l’hôte. Vérifier la version réellement déployée avant toute conclusion sur l’exposition.
+
+### Duplication et bilan
+
+Comparaison AST de 144 fonctions du composant. Aucun corps identique d’au moins dix lignes. Les méthodes de todo.py restent des variantes proches. Les points d’entrée de cycle de vie et de configuration apparemment sans appel local sont invoqués par HA. Ne pas les retirer sur une simple recherche de texte. Ce complément porte le total à 11 fiches. Six nouveaux cas de test sur les reprises, quotas et entrées invalides échouent sur les comportements souhaités. Aucun appel à un fournisseur réel.
