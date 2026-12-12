@@ -189,3 +189,76 @@ Sur copie isolée, Ruff 0.14.0 passe, python -m pytest -q donne 37 succès, node
 ### Pistes produit après stabilisation
 
 Exposer un diagnostic local facultatif par entrée avec âge du dernier succès, quota restant et statut de connexion, sans contenu de lecture ni secret. Ajouter un aperçu du briefing limité aux titres déjà masqués et une indication explicite si une liste est tronquée. Maintenir les cartes en lecture des entités locales, sans connexion directe au service.
+
+## Complément du 12 décembre 2026 · Reprise et fonctionnement prolongé
+
+### HA-10 · P2 · Avertissement Premium maintenu après rétablissement
+
+coordinator.py L50–60, 83 et 104–112 et __init__.py L96–97. La réparation est inscrite dans le registre HA après un refus 402. Le coordinateur suivant redémarre avec premium_missing faux. Après réponse complète réussie, il ne supprime pas l’avertissement antérieur. Reproduit avec le vrai registre de test, deux coordinateurs et une réponse HTTP simulée. Ne marquer le droit rétabli qu’après un cycle valide. Supprimer alors l’entrée de réparation de façon idempotente pour cet entry_id, sans dépendre du drapeau initial. Nettoyer aussi à la suppression définitive de la liaison. Conserver l’alerte après erreur transitoire et préserver celle d’un deuxième compte.
+
+### HA-06 · Mesure sur deux journées simulées
+
+Avec 11 titres, EODHD et 24 appels horaires, le coordinateur consomme 10 requêtes. Après réinitialisation journalière, il ressert les mêmes titres. Le onzième n’a jamais été demandé. Avec reconstruction du coordinateur à midi, le premier jour atteint 20 appels au lieu des 10 réservés à l’intégration. Les deux tests utilisent une horloge déterministe et ne consomment aucun quota réel. Le scénario de reconstruction s’arrête à la première assertion en échec.
+
+### Tests proposés dans tests/test_review_recovery.py
+
+Trois échecs cibles sur la copie jetable. Ruff sans diagnostic. Exécuter avec python -m pytest -q tests/test_review_recovery.py.
+
+```python
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from homeassistant.helpers import issue_registry
+from homeassistant.helpers.update_coordinator import UpdateFailed
+
+from custom_components.feedrion import coordinator as co
+from custom_components.feedrion.api import FeedrionPremiumRequired
+from custom_components.feedrion.const import DOMAIN
+
+
+async def test_repair_after_recreation(hass, entry):
+    client = AsyncMock()
+    client.state.side_effect = FeedrionPremiumRequired(402)
+    first = co.FeedrionCoordinator(hass, entry, client)
+    with pytest.raises(UpdateFailed):
+        await first._async_update_data()
+    registry = issue_registry.async_get(hass)
+    key = f"premium_required_{entry.entry_id}"
+    assert registry.async_get_issue(DOMAIN, key) is not None
+    client.state.side_effect = None
+    client.state.return_value = {}
+    client.articles.return_value = []
+    client.alerts.return_value = []
+    fresh = co.FeedrionCoordinator(hass, entry, client)
+    await fresh._async_update_data()
+    assert registry.async_get_issue(DOMAIN, key) is None
+
+
+@pytest.mark.parametrize("restart", [False, True])
+async def test_quote_budget(hass, entry, monkeypatch, restart):
+    hass.config_entries.async_update_entry(entry, options={
+        "stock_provider": "eodhd", "stock_api_key": "fake",
+    })
+    state = SimpleNamespace(data=co.FeedrionData(state={
+        "personal_stocks": [{"id": str(i)} for i in range(11)]}))
+    quote = AsyncMock(return_value=co.Quote(1.0, None, None, None))
+    monkeypatch.setattr(co, "fetch_quote", quote)
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    clock = SimpleNamespace(now=lambda tz: now)
+    monkeypatch.setattr(co, "datetime", clock)
+    stocks = co.StocksCoordinator(hass, entry, state)
+    for hour in range(24):
+        if restart and hour == 12:
+            stocks = co.StocksCoordinator(hass, entry, state)
+        stocks.data = await stocks._async_update_data()
+        now += timedelta(hours=1)
+    assert quote.await_count == 10
+    await stocks._async_update_data()
+    assert len({c.args[-1] for c in quote.await_args_list}) == 11
+```
+
+### Complément HA-03 · API et client
+
+Même en sérialisant les polls locaux, deux pages consécutives peuvent transporter le même article si une insertion a lieu pendant la construction de la réponse. Le cas a été reproduit séparément dans le backend sur SQLite et PostgreSQL. Vérifier les deux côtés avec une seule insertion entre lecture du maximum et sélection. Garder deux notifications distinctes si deux alertes légitimes portent sur le même article. Préférer un identifiant d’événement stable fourni par le serveur à une mémoire sans limite des articles reçus.
