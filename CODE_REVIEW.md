@@ -1,0 +1,125 @@
+# Revue indépendante Home Assistant du 12 décembre 2026
+
+Base d1c7f54dccbbc80d2f552dd9c1fcbf5a6601c029. Propositions à valider séparément. Aucune modification du composant. Lecture directe des sources, des règles CLAUDE.md et des contrats de l’API. Aucun rapport antérieur utilisé. Les décisions produit restent applicables, en particulier le masquage, les droits Premium, les clés personnelles et la rotation immédiate. Chemins Python relatifs à custom_components/feedrion.
+
+## Priorités et critères de correction
+
+### HA-01 · P1 conditionnel · Confidentialité des diagnostics
+
+stocks.py L60–76, 126–136 → coordinator.py L217–220 → sensor.py L290. Le texte brut d’une erreur réseau ou d’un message fournisseur peut atteindre un attribut de capteur. Le test montre la propagation d’une valeur fictive à QuoteError. Aucune fuite réelle constatée. Utiliser une liste fermée de codes locaux, traduire côté interface, exclure corps, URL, clés et exception d’origine des journaux diffusés. Vérifier les attributs et l’historique sur erreur simulée. Dans config_flow.py L207–235, ne pas préremplir une clé pour un autre fournisseur. Exiger une nouvelle saisie lors du changement de fournisseur et supprimer la clé si désactivé. Préserver la clé à fournisseur inchangé par une action explicite.
+
+### HA-02 · P2 · Rotation superflue
+
+api.py L170–175, 209–229. Deux requêtes partent avec le même jeton. Si la seconde réponse 401 arrive après la première rotation, stale est lu trop tard. Le test compte deux rotations. Capturer la génération avant chaque envoi, la comparer sous verrou, réutiliser la session sauvée par le premier appel et ne rejouer chaque requête qu’une fois. Maintenir __init__.py L82–87 et 113–117, persistance immédiate sans rechargement. Contrôler aussi le refus définitif avec démarrage de la réauthentification.
+
+### HA-03 · P1 · Déclenchement en double
+
+coordinator.py L135–167 et __init__.py L103–105. Deux polls qui lisent le même curseur publient deux fois le même événement. Un cycle peut dépasser les 60 s du minuteur avec renouvellement et nouvel envoi, chaque requête pouvant durer 30 s. Ignorer le tick si une lecture est en cours, libérer la garde dans finally, annuler ou invalider l’appel lors du déchargement. Valider la page avant de publier, conserver le premier appel sans rattrapage. Ne pas dédupliquer par seul ID d’article, plusieurs alertes distinctes sont possibles. Le test reproduit le chevauchement en mémoire, sans mesurer sa fréquence réelle.
+
+### HA-04 · P2 · Réponse vide ou mal formée
+
+api.py L176–177, 199–205 et coordinator.py L83–122. Un succès illisible devient None, puis state.get échoue hors contrat. Vérifier dictionnaire, liste et champs requis pour chaque lecture, lever FeedrionConnectionError avec motif constant, garder 204 pour les écritures prévues. Préserver le traitement de 401, 402 et du seul 404 optionnel des alertes. Vérifier qu’aucune réponse invalide ne remplace la dernière donnée valide par un état frais.
+
+### HA-05 · P2 · Cours obsolètes et nombres non finis
+
+stocks.py L39–57, coordinator.py L201–221 et sensor.py L263–330. Rejeter NaN et les infinis avec math.isfinite, borner la conversion de timestamp et convertir les erreurs de forme en QuoteError locale. Éliminer les cotations et erreurs des IDs retirés avant toute sortie du cycle. Rendre indisponible une entité retirée comme weather.py L89. Distinguer une liste temporairement indisponible d’une suppression confirmée. Afficher l’âge du dernier succès par titre et son statut périmé.
+
+### HA-06 · P2 · Quota personnel
+
+coordinator.py L176–221. Le compteur est remis à zéro à chaque reconstruction et les titres sont parcourus dans le même ordre. Avec 11 titres EODHD et 10 appels autorisés par jour, le dernier peut ne jamais être servi. Conserver jour UTC, compteur et prochain indice dans le stockage HA, partager le budget entre entrées d’une même clé via une empreinte locale protégée, réserver avant l’appel, conserver le plancher de const.py L30. Vérifier deux redémarrages et deux entrées le même jour, puis le passage à minuit. Limiter le temps passé au premier chargement, actuellement jusqu’à 20 secondes par titre en série avant la création des plateformes. Ne pas relayer les cours via Feedrion.
+
+## Régressions proposées
+
+Fichier tests/test_review.py exécuté sur copie jetable avec Python 3.14.10. Huit échecs cibles et un témoin réussi (unknown). Le test de chevauchement simule deux appels du minuteur. Les tests de cotation isolent le fournisseur. Relancer avec python -m pytest -q tests/test_review.py.
+
+```python
+import asyncio
+from types import SimpleNamespace as NS
+from unittest.mock import AsyncMock, Mock
+
+import aiohttp
+import pytest
+
+from custom_components.feedrion import coordinator as co
+from custom_components.feedrion.api import FeedrionClient, FeedrionConnectionError
+from custom_components.feedrion.stocks import QuoteError, fetch_quote, parse_twelvedata
+
+
+async def test_late_401():
+    api = FeedrionClient(None, "https://feedrion.example", "old", "fake")
+    rotations = []
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def send(method, path, *args, **kwargs):
+        if path == "/auth/refresh":
+            rotations.append(1)
+            return 200, {"access_token": "new", "refresh_token": "next"}
+        if api.access_token == "old":
+            if path.endswith("/me"):
+                started.set()
+                await release.wait()
+            return 401, {}
+        return 200, {}
+
+    api._send = send
+    slow = asyncio.create_task(api.me())
+    await started.wait()
+    try:
+        await api.state([])
+    finally:
+        release.set()
+    await slow
+    assert len(rotations) == 1
+
+
+async def test_bad_success():
+    api = FeedrionClient(None, "https://feedrion.example", "fake")
+    api._send = AsyncMock(return_value=(200, None))
+    with pytest.raises(FeedrionConnectionError):
+        await api.state([])
+
+
+async def test_event_overlap():
+    hass, entry = Mock(), NS(options={}, entry_id="test")
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def events(cursor, feeds):
+        started.set()
+        await release.wait()
+        return {"cursor": "a2|m0", "events": [
+            {"type": "new_article", "article": {"id": 2}}] if cursor == "a1|m0" else []}
+
+    poller = co.FeedrionEvents(hass, entry, NS(events=events))
+    poller.cursor = "a1|m0"
+    first = asyncio.create_task(poller.poll())
+    await started.wait()
+    second = asyncio.create_task(poller.poll())
+    await asyncio.sleep(0)
+    release.set()
+    await first
+    await second
+    assert hass.bus.async_fire.call_count == 1
+
+
+async def test_private_provider_error():
+    session = Mock()
+    session.get.side_effect = aiohttp.ClientError("apikey=FAKE_VALUE")
+    with pytest.raises(QuoteError) as caught:
+        await fetch_quote(session, "twelvedata", "FAKE_VALUE", "TEST")
+    assert "FAKE_VALUE" not in str(caught.value)
+
+
+@pytest.mark.parametrize("price", ["nan", "inf", "-inf", "unknown"])
+def test_invalid_quote(price):
+    with pytest.raises(QuoteError):
+        parse_twelvedata({"close": price})
+
+
+async def test_removed_stock(monkeypatch):
+    monkeypatch.setattr(co, "async_get_clientsession", lambda _: None)
+    stocks = NS(enabled=True, provider="eodhd", _day=None, _spent=0,
+                data={"gone": 1}, errors={"gone": "old"}, symbols=lambda: [], hass=None)
+    result = await co.StocksCoordinator._async_update_data(stocks)
+    assert result == {}
+    assert stocks.errors == {}
+```
