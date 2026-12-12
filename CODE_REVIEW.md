@@ -151,3 +151,41 @@ for (const [numbers, expected] of [[[2, 4], 2], [[2, 3], 1], [[4, 2], 2]]) {
   });
 }
 ```
+
+## Relevé des fichiers de la base
+
+Sur copie isolée, Ruff 0.14.0 passe, python -m pytest -q donne 37 succès, node --check et node --test --test-concurrency=1 tests/js/*.test.cjs donnent 11 succès. Couverture combinée instructions et branches de la suite Python initiale de 81 % (917 instructions exécutées sur 1 093). Node local 24 au lieu de 22 en CI. Total distinct des 12 essais proposés, dont 10 échecs cibles. Aucun test sur installation réelle, fournisseur externe, HACS ou hassfest. Vérifications automatiques des ressources, lecture manuelle ciblée du code et des contrats. Pas de validation linguistique ou visuelle exhaustive.
+
+| Fichier du composant | Couverture combinée | Point à préserver ou à vérifier |
+|---|---:|---|
+| __init__.py | 86 % | Déchargement pendant rotation et requête en cours, version de cache du module JS |
+| api.py | 88 % | HA-02 et HA-04, URLs HTTPS uniquement, refuser aussi identifiants intégrés, requête et fragment dans la base |
+| calendar.py | 95 % | Deux filtres d’intersection identiques L77 et 103, extraire une fonction. Tester changement d’heure et fin exclusive sur journée entière |
+| config_flow.py | 71 % | HA-01. Vérifier session approuvée avec les deux jetons avant L180. En réauthentification confirmer la continuité du compte avec un identifiant opaque stable si fourni par l’API, jamais par nom affiché |
+| const.py | 100 % | Limites de 50 flux et 50 articles concordantes avec l’API, maintenir des tests de contrat |
+| coordinator.py | 69 % | HA-03 à HA-06. Corriger la documentation des quatre appels, jusqu’à huit lectures par cycle complet. Mesurer la durée par appel avant de regrouper les réponses |
+| entity.py | 100 % | Identité par entrée et clé, éviter le renommage massif lors d’une mise à jour |
+| sensor.py | 81 % | HA-01 et HA-05. Préserver les listes hors historique L82, tester la disparition des entités dynamiques |
+| services.py | 74 % | HA-07. Distinguer saved_pages_limit renvoyé en 402 par la sauvegarde de la perte globale de Premium, proposer une action adaptée au quota |
+| stocks.py | 83 % | HA-01, HA-05 et HA-06, identifiant de place boursière préservé |
+| todo.py | 78 % | L58, 91, 126 mutualiser contrôle de statut, conversion UID, traduction des erreurs et rafraîchissement après succès. Tester refus et double validation |
+| weather.py | 81 % | Vérifier les unités et les prévisions absentes, aligner la disparition du lieu et le comportement de la carte |
+| frontend/feedrion-cards.js | Node | HA-07 à HA-09. Isoler formatage, traductions et abonnements en gardant un module distribué sans dépendance. Préserver le balisage constant des logos |
+| manifest.json et hacs.json à la racine pour ce dernier | JSON | Vérifier la version minimale 2025.6.0 en plus de la version de test récente, contrôler le nom feedrion.zip |
+| services.yaml | YAML | Six opérations, options de compte à conserver pour les appels depuis les cartes |
+| strings.json, translations/en.json, translations/fr.json | JSON | 93 chemins terminaux identiques pour chaque traduction. Ajouter les nouveaux messages dans les trois fichiers |
+| brand/icon.png, brand/icon@2x.png | Décodage | Les deux images sont lisibles, vérifier rendu clair et sombre |
+
+### Distribution, documentation et tests
+
+- .github/workflows/ci.yml, .github/workflows/release.yml et .github/dependabot.yml. YAML lu. Épingler actions et validateurs par SHA vérifié, garder les mises à jour automatiques, exiger les tests JS avant publication et isoler la signature des étapes qui exécutent les tests. Conserver les exécuteurs hébergés pour les contributions publiques.
+- .gitignore, LICENSE, CLAUDE.md, README.md, docs/PUBLISHING.md. Garder exclusions des artefacts, licence et règles de publication. Documenter les limites des listes paginées, les quotas et l’usage à plusieurs comptes. Ajouter la vérification d’installation depuis l’archive signée à la recette.
+- pyproject.toml et requirements_test.txt. Cible Ruff 3.13, CI Python 3.14, dépendance de test épinglée. Vérifier ces deux versions pour la compatibilité revendiquée.
+- scripts/package.py. Essai local version 0.0.0, 20 entrées et CRC valides. Ajouter comparaison de deux constructions et vérification de la liste d’inclusion avant signature.
+- scripts/screenshots/fetch-fonts.sh, scripts/screenshots/package.json, scripts/screenshots/render.mjs. Syntaxe Bash, JSON et Node validée. Figer les empreintes des polices et les dépendances transitives de rendu. Conserver les données inventées.
+- docs/images/cards-*.webp (toutes les langues de la base). Contrôle de décodage uniquement, vérifier à l’œil les textes de droite à gauche et le débordement à petite largeur.
+- tests/__init__.py et tests/conftest.py. Conserver l’isolation des fixtures, ajouter deux entrées et des réponses différées. tests/test_cards.py et tests/js/cards.test.cjs couvrent l’enregistrement et les aides de présentation, compléter avec le cycle de vie DOM. tests/test_config_flow.py pour la rotation de fournisseur, tests/test_init.py pour la concurrence et le déchargement, tests/test_movies.py pour le ciblage de compte, tests/test_units.py pour les valeurs non finies et les dates.
+
+### Pistes produit après stabilisation
+
+Exposer un diagnostic local facultatif par entrée avec âge du dernier succès, quota restant et statut de connexion, sans contenu de lecture ni secret. Ajouter un aperçu du briefing limité aux titres déjà masqués et une indication explicite si une liste est tronquée. Maintenir les cartes en lecture des entités locales, sans connexion directe au service.
