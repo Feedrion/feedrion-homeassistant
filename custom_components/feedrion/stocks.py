@@ -10,6 +10,7 @@ options and is sent to nobody but the provider.
 from __future__ import annotations
 
 import asyncio
+import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -32,51 +33,89 @@ class Quote:
     as_of: datetime | None
 
 
+# What a failed quote reports, and nothing else: a provider's own message or
+# a network error can carry the request (and with it the key) back.
+ERROR_REFUSED = "refused"            # the key, or its plan, was refused
+ERROR_QUOTA = "quota"                # the provider's allowance is spent
+ERROR_UNKNOWN_SYMBOL = "unknown_symbol"
+ERROR_NO_PRICE = "no_price"
+ERROR_INVALID = "invalid_answer"
+ERROR_UNREACHABLE = "unreachable"
+ERROR_PROVIDER = "provider_error"    # anything else the provider said
+ERROR_UNKNOWN_PROVIDER = "unknown_provider"
+ERROR_CODES = frozenset({
+    ERROR_REFUSED, ERROR_QUOTA, ERROR_UNKNOWN_SYMBOL, ERROR_NO_PRICE, ERROR_INVALID,
+    ERROR_UNREACHABLE, ERROR_PROVIDER, ERROR_UNKNOWN_PROVIDER,
+})
+
+
 class QuoteError(Exception):
-    """The provider refused (bad key, plan, unknown symbol, quota)."""
+    """The provider refused (bad key, plan, unknown symbol, quota). Carries
+    one of [ERROR_CODES] only, never a provider's text."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code if code in ERROR_CODES else ERROR_PROVIDER
+        super().__init__(self.code)
 
 
 def _num(value: Any) -> float | None:
-    if value is None:
+    """A finite number, or None: NaN and infinities are no price."""
+    if value is None or isinstance(value, bool):
         return None
     try:
-        return float(str(value).strip().rstrip("%"))
-    except ValueError:
+        number = float(str(value).strip().rstrip("%"))
+    except (ValueError, OverflowError):
         return None
+    return number if math.isfinite(number) else None
 
 
 def _when(value: Any) -> datetime | None:
-    if value in (None, ""):
+    """The quote's date, or None when it does not read as one (an
+    out-of-range timestamp costs the date, never the quote)."""
+    if value in (None, "") or isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, timezone.utc)
     try:
+        if isinstance(value, (int, float)):
+            return datetime.fromtimestamp(value, timezone.utc)
         parsed = datetime.fromisoformat(str(value))
-    except ValueError:
+    except (ValueError, OverflowError, OSError, TypeError):
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _provider_message(message: Any) -> str:
+    """A provider's error text, reduced to a code; the text itself is dropped."""
+    text = str(message or "").lower()
+    if any(word in text for word in ("limit", "credits", "frequency", "quota", "premium endpoint")):
+        return ERROR_QUOTA
+    if any(word in text for word in ("apikey", "api key", "api_key", "token", "unauthorized", " plan")):
+        return ERROR_REFUSED
+    if any(word in text for word in ("symbol", "not found", "invalid api call")):
+        return ERROR_UNKNOWN_SYMBOL
+    return ERROR_PROVIDER
+
+
 def parse_twelvedata(body: Any) -> Quote:
-    if not isinstance(body, dict) or body.get("status") == "error":
-        raise QuoteError((body or {}).get("message") if isinstance(body, dict) else "invalid answer")
+    if not isinstance(body, dict):
+        raise QuoteError(ERROR_INVALID)
+    if body.get("status") == "error":
+        raise QuoteError(ERROR_QUOTA if body.get("code") == 429 else _provider_message(body.get("message")))
     price = _num(body.get("close"))
     if price is None:
-        raise QuoteError("no price")
+        raise QuoteError(ERROR_NO_PRICE)
     return Quote(price, _num(body.get("percent_change")), body.get("currency"),
                  _when(body.get("timestamp") or body.get("datetime")))
 
 
 def parse_alphavantage(body: Any) -> Quote:
     quote = body.get("Global Quote") if isinstance(body, dict) else None
-    if not quote:
-        message = None
-        if isinstance(body, dict):
-            message = body.get("Note") or body.get("Information") or body.get("Error Message")
-        raise QuoteError(message or "unknown symbol")
+    if not isinstance(quote, dict) or not quote:
+        if isinstance(body, dict) and (body.get("Note") or body.get("Information")):
+            raise QuoteError(ERROR_QUOTA)
+        raise QuoteError(ERROR_UNKNOWN_SYMBOL)
     price = _num(quote.get("05. price"))
     if price is None:
-        raise QuoteError("no price")
+        raise QuoteError(ERROR_NO_PRICE)
     # A free key answers the last CLOSE: dated by its trading day, never "now".
     return Quote(price, _num(quote.get("10. change percent")), None, _when(quote.get("07. latest trading day")))
 
@@ -85,16 +124,18 @@ def parse_eodhd(body: Any) -> Quote:
     if isinstance(body, list) and body:
         body = body[0]
     if not isinstance(body, dict):
-        raise QuoteError("invalid answer")
+        raise QuoteError(ERROR_INVALID)
     # An unknown ticker is not a 404 here: every field says "NA".
     price = _num(body.get("close"))
     if price is None or price == 0:
-        raise QuoteError("unknown symbol")
+        raise QuoteError(ERROR_UNKNOWN_SYMBOL)
     change = _num(body.get("change_p"))
     previous = _num(body.get("previousClose"))
     # A 0 % (or no figure) that the previous close contradicts is not believed.
     if previous and (change is None or (change == 0 and previous != price)):
         change = (price - previous) / previous * 100
+        if not math.isfinite(change):
+            change = None
     return Quote(price, change, None, _when(body.get("timestamp")))
 
 
@@ -122,15 +163,25 @@ async def fetch_quote(session: aiohttp.ClientSession, provider: str, key: str, s
         url = f"https://eodhd.com/api/real-time/{url_quote(symbol, safe='.-_')}"
         params, parse = {"api_token": key, "fmt": "json"}, parse_eodhd
     else:
-        raise QuoteError("unknown provider")
+        raise QuoteError(ERROR_UNKNOWN_PROVIDER)
     try:
         async with session.get(url, params=params, timeout=TIMEOUT) as resp:
             if resp.status in (401, 403):
-                raise QuoteError(f"refused ({resp.status})")
+                raise QuoteError(ERROR_REFUSED)
+            if resp.status == 429:
+                raise QuoteError(ERROR_QUOTA)
             try:
                 body = await resp.json(content_type=None)
-            except (aiohttp.ContentTypeError, ValueError) as err:
-                raise QuoteError(f"HTTP {resp.status}") from err
-    except (aiohttp.ClientError, asyncio.TimeoutError) as err:
-        raise QuoteError(str(err) or type(err).__name__) from err
-    return parse(body)
+            except (aiohttp.ContentTypeError, ValueError):
+                # « from None »: the original error names the request URL.
+                raise QuoteError(ERROR_INVALID) from None
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        # Never the error itself: aiohttp's message holds the URL, key included.
+        raise QuoteError(ERROR_UNREACHABLE) from None
+    try:
+        return parse(body)
+    except QuoteError:
+        raise
+    except (TypeError, ValueError, AttributeError, KeyError, OverflowError):
+        # A malformed answer costs this quote, not the ones after it.
+        raise QuoteError(ERROR_INVALID) from None

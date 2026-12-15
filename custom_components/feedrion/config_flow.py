@@ -202,12 +202,26 @@ class FeedrionOptionsFlow(OptionsFlow):
         options = self.config_entry.options
         if user_input is not None:
             feeds = user_input.get(CONF_FEEDS) or []
+            provider = user_input.get(CONF_STOCK_PROVIDER) or None
+            key = user_input.get(CONF_STOCK_KEY) or None
+            previous_provider = options.get(CONF_STOCK_PROVIDER)
+            previous_key = options.get(CONF_STOCK_KEY)
+            if provider and provider == previous_provider and key is None:
+                # The key is never shown back: left empty, the same
+                # provider keeps the key it has.
+                key = previous_key
             if len(feeds) > MAX_FEEDS:
                 errors[CONF_FEEDS] = "too_many_feeds"
-            elif user_input.get(CONF_STOCK_PROVIDER) and not user_input.get(CONF_STOCK_KEY):
+            elif provider and (not key or (provider != previous_provider and key == previous_key)):
+                # Another provider needs its own key, typed again: one
+                # provider's key is never sent to another.
                 errors[CONF_STOCK_KEY] = "key_required"
             else:
                 cleaned = {k: v for k, v in user_input.items() if v not in (None, "")}
+                cleaned.pop(CONF_STOCK_KEY, None)
+                # No provider: the key goes too.
+                if provider:
+                    cleaned[CONF_STOCK_KEY] = key
                 return self.async_create_entry(data=cleaned)
 
         feed_options: list[selector.SelectOptionDict] = []
@@ -231,7 +245,9 @@ class FeedrionOptionsFlow(OptionsFlow):
             vol.Optional(CONF_STOCK_PROVIDER, description={"suggested_value": options.get(CONF_STOCK_PROVIDER)}):
                 selector.SelectSelector(selector.SelectSelectorConfig(
                     options=list(STOCK_PROVIDERS), translation_key="stock_provider")),
-            vol.Optional(CONF_STOCK_KEY, description={"suggested_value": options.get(CONF_STOCK_KEY)}):
+            # Never filled in: a key is not shown back, nor carried over to
+            # another provider. Empty keeps the current provider's key.
+            vol.Optional(CONF_STOCK_KEY):
                 selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
             vol.Optional(CONF_STOCK_INTERVAL, description={"suggested_value": options.get(CONF_STOCK_INTERVAL)}):
                 selector.NumberSelector(selector.NumberSelectorConfig(

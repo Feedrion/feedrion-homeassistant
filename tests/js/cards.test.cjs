@@ -112,3 +112,36 @@ test("a film row says its year, runtime and genre; a release is a day", () => {
   assert.equal(cards.releaseLabel(en, {}, now), "");
   assert.ok(cards.CARDS.includes("feedrion-movies-card"));
 });
+
+// Only consecutive episodes share a row: 2 and 4 the same day are two rows.
+for (const [numbers, rows] of [[[2, 4], 2], [[2, 3], 1], [[4, 2], 2], [[2, 3, 4], 1], [[2, 3, 5], 2]]) {
+  test(`upcoming episodes ${numbers.join(", ")} make ${rows} row(s)`, () => {
+    const episodes = numbers.map((number) => ({ show_id: 1, season: 2, aired: "2026-10-28", number }));
+    assert.equal(cards.groupUpcoming(episodes).length, rows);
+  });
+}
+
+test("a Watched action goes to the account of the entity the card shows", async () => {
+  const calls = [];
+  const hass = {
+    states: {
+      "sensor.b_episodes_to_watch": { attributes: { config_entry_id: "entry-b" } },
+      "sensor.legacy": { attributes: {} },
+    },
+    callService: (domain, service, data) => { calls.push({ domain, service, data }); return Promise.resolve(); },
+  };
+  assert.equal(cards.entryIdOf(hass, "sensor.b_episodes_to_watch"), "entry-b");
+  await cards.callForEntity(hass, "sensor.b_episodes_to_watch", "mark_episode_watched", { episode_id: 7 });
+  assert.deepEqual(calls, [{ domain: "feedrion", service: "mark_episode_watched",
+    data: { episode_id: 7, config_entry_id: "entry-b" } }]);
+  // No account known (entity gone): nothing is sent to another one.
+  await assert.rejects(cards.callForEntity(hass, "sensor.legacy", "mark_episode_watched", { episode_id: 7 }));
+  await assert.rejects(cards.callForEntity(hass, "sensor.missing", "mark_episode_watched", { episode_id: 7 }));
+  assert.equal(calls.length, 1);
+});
+
+test("every language says when a Watched action failed", () => {
+  for (const [lang, strings] of Object.entries(cards.STRINGS)) {
+    assert.ok(strings.watched_failed, lang);
+  }
+});

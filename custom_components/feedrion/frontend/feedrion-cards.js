@@ -38,6 +38,7 @@ const STRINGS = {
     tomorrow: "Tomorrow",
     watched: "Watched",
     watched_confirm: "Watched?",
+    watched_failed: "Not sent",
     tvdb: "Data: TheTVDB",
     articles: "Unread",
     articles_empty: "All caught up",
@@ -76,6 +77,7 @@ const STRINGS = {
     tomorrow: "Demain",
     watched: "Vu",
     watched_confirm: "Vu ?",
+    watched_failed: "Non envoyé",
     tvdb: "Données : TheTVDB",
     articles: "Non lus",
     articles_empty: "Tout est lu",
@@ -114,6 +116,7 @@ const STRINGS = {
     tomorrow: "Mañana",
     watched: "Visto",
     watched_confirm: "¿Visto?",
+    watched_failed: "No enviado",
     tvdb: "Datos: TheTVDB",
     articles: "Sin leer",
     articles_empty: "Todo leído",
@@ -152,6 +155,7 @@ const STRINGS = {
     tomorrow: "Morgen",
     watched: "Gesehen",
     watched_confirm: "Gesehen?",
+    watched_failed: "Nicht gesendet",
     tvdb: "Daten: TheTVDB",
     articles: "Ungelesen",
     articles_empty: "Alles gelesen",
@@ -190,6 +194,7 @@ const STRINGS = {
     tomorrow: "Amanhã",
     watched: "Visto",
     watched_confirm: "Visto?",
+    watched_failed: "Não enviado",
     tvdb: "Dados: TheTVDB",
     articles: "Não lidos",
     articles_empty: "Tudo lido",
@@ -228,6 +233,7 @@ const STRINGS = {
     tomorrow: "Завтра",
     watched: "Просмотрено",
     watched_confirm: "Просмотрено?",
+    watched_failed: "Не отправлено",
     tvdb: "Данные: TheTVDB",
     articles: "Непрочитанные",
     articles_empty: "Всё прочитано",
@@ -266,6 +272,7 @@ const STRINGS = {
     tomorrow: "明日",
     watched: "視聴済み",
     watched_confirm: "視聴済み？",
+    watched_failed: "送信できませんでした",
     tvdb: "データ：TheTVDB",
     articles: "未読",
     articles_empty: "すべて既読",
@@ -304,6 +311,7 @@ const STRINGS = {
     tomorrow: "明天",
     watched: "已看",
     watched_confirm: "已看？",
+    watched_failed: "未发送",
     tvdb: "数据：TheTVDB",
     articles: "未读",
     articles_empty: "全部已读",
@@ -342,6 +350,7 @@ const STRINGS = {
     tomorrow: "कल",
     watched: "देखा",
     watched_confirm: "देख लिया?",
+    watched_failed: "नहीं भेजा गया",
     tvdb: "डेटा: TheTVDB",
     articles: "अपठित",
     articles_empty: "सब पढ़ लिया",
@@ -380,6 +389,7 @@ const STRINGS = {
     tomorrow: "আগামীকাল",
     watched: "দেখা হয়েছে",
     watched_confirm: "দেখা হয়েছে?",
+    watched_failed: "পাঠানো যায়নি",
     tvdb: "তথ্য: TheTVDB",
     articles: "অপঠিত",
     articles_empty: "সব পড়া হয়েছে",
@@ -418,6 +428,7 @@ const STRINGS = {
     tomorrow: "Besok",
     watched: "Sudah ditonton",
     watched_confirm: "Sudah ditonton?",
+    watched_failed: "Tidak terkirim",
     tvdb: "Data: TheTVDB",
     articles: "Belum dibaca",
     articles_empty: "Semua sudah dibaca",
@@ -456,6 +467,7 @@ const STRINGS = {
     tomorrow: "غدًا",
     watched: "شوهدت",
     watched_confirm: "شوهدت؟",
+    watched_failed: "لم يُرسل",
     tvdb: "البيانات: TheTVDB",
     articles: "غير مقروءة",
     articles_empty: "قرأت كل شيء",
@@ -494,6 +506,7 @@ const STRINGS = {
     tomorrow: "کل",
     watched: "دیکھ لی",
     watched_confirm: "دیکھ لی؟",
+    watched_failed: "نہیں بھیجا گیا",
     tvdb: "ڈیٹا: TheTVDB",
     articles: "غیر پڑھے",
     articles_empty: "سب پڑھ لیا",
@@ -532,6 +545,7 @@ const STRINGS = {
     tomorrow: "Morgen",
     watched: "Gezien",
     watched_confirm: "Gezien?",
+    watched_failed: "Niet verzonden",
     tvdb: "Gegevens: TheTVDB",
     articles: "Ongelezen",
     articles_empty: "Alles gelezen",
@@ -570,6 +584,7 @@ const STRINGS = {
     tomorrow: "Domani",
     watched: "Visto",
     watched_confirm: "Visto?",
+    watched_failed: "Non inviato",
     tvdb: "Dati: TheTVDB",
     articles: "Da leggere",
     articles_empty: "Tutto letto",
@@ -608,6 +623,7 @@ const STRINGS = {
     tomorrow: "내일",
     watched: "시청함",
     watched_confirm: "시청했나요?",
+    watched_failed: "전송되지 않음",
     tvdb: "데이터: TheTVDB",
     articles: "읽지 않음",
     articles_empty: "모두 읽음",
@@ -646,6 +662,7 @@ const STRINGS = {
     tomorrow: "Jutro",
     watched: "Obejrzane",
     watched_confirm: "Obejrzane?",
+    watched_failed: "Nie wysłano",
     tvdb: "Dane: TheTVDB",
     articles: "Nieprzeczytane",
     articles_empty: "Wszystko przeczytane",
@@ -684,6 +701,7 @@ const STRINGS = {
     tomorrow: "Ngày mai",
     watched: "Đã xem",
     watched_confirm: "Đã xem?",
+    watched_failed: "Chưa gửi được",
     tvdb: "Dữ liệu: TheTVDB",
     articles: "Chưa đọc",
     articles_empty: "Đã đọc hết",
@@ -722,6 +740,7 @@ const STRINGS = {
     tomorrow: "Завтра",
     watched: "Переглянуто",
     watched_confirm: "Переглянуто?",
+    watched_failed: "Не надіслано",
     tvdb: "Дані: TheTVDB",
     articles: "Непрочитані",
     articles_empty: "Усе прочитано",
@@ -760,6 +779,7 @@ const STRINGS = {
     tomorrow: "Yarın",
     watched: "İzlendi",
     watched_confirm: "İzlendi mi?",
+    watched_failed: "Gönderilemedi",
     tvdb: "Veriler: TheTVDB",
     articles: "Okunmamış",
     articles_empty: "Hepsi okundu",
@@ -853,7 +873,10 @@ function groupUpcoming(episodes) {
     const air = airDate(e);
     const key = air ? dayKey(air.date) : "";
     const last = out[out.length - 1];
-    if (last && last.show_id === e.show_id && last._day === key && last.season === e.season && key) {
+    // Only the NEXT episode joins a row: 3 and 5 on the same day are two rows.
+    const next = Number.isInteger(last && last.number_to) && Number.isInteger(e.number)
+      && e.number === last.number_to + 1;
+    if (last && next && last.show_id === e.show_id && last._day === key && last.season === e.season && key) {
       last.number_to = e.number;
       last.count += 1;
       last.name = null;
@@ -1019,6 +1042,35 @@ function entityLabel(hass, id) {
     if (full.startsWith(`${prefix} `) && full.length > prefix.length + 1) return full.slice(prefix.length + 1);
   }
   return full;
+}
+
+/**
+ * The Feedrion account [entityId] belongs to, from its attributes; null when
+ * unknown. With two accounts, an action goes to the one the card shows —
+ * never to whichever comes first.
+ */
+function entryIdOf(hass, entityId) {
+  const st = hass && hass.states && entityId ? hass.states[entityId] : undefined;
+  const id = st && st.attributes ? st.attributes.config_entry_id : undefined;
+  return typeof id === "string" && id ? id : null;
+}
+
+/** Call a Feedrion action for the account of [entityId]; rejected when that
+ * account cannot be told (the entity is gone). */
+function callForEntity(hass, entityId, service, data) {
+  const entry = entryIdOf(hass, entityId);
+  if (!entry) return Promise.reject(new Error("no_entry"));
+  return hass.callService("feedrion", service, { ...data, config_entry_id: entry });
+}
+
+/** A « Watched » button whose action failed: says so, then is ready again. */
+function failedButton(hass, btn) {
+  btn.classList.remove("armed");
+  btn.textContent = t(hass, "watched_failed");
+  setTimeout(() => {
+    btn.disabled = false;
+    btn.textContent = t(hass, "watched");
+  }, 3000);
 }
 
 function feedrionEntities(hass, predicate) {
@@ -1309,12 +1361,8 @@ class FeedrionTvCard extends FeedrionBaseCard {
       }
       clearTimeout(timer);
       btn.disabled = true;
-      this._hass.callService("feedrion", "mark_episode_watched", { episode_id: Number(e.episode_id) })
-        .catch(() => {
-          btn.disabled = false;
-          btn.classList.remove("armed");
-          btn.textContent = t(this._hass, "watched");
-        });
+      callForEntity(this._hass, this._entity, "mark_episode_watched", { episode_id: Number(e.episode_id) })
+        .catch(() => failedButton(this._hass, btn));
     });
     return btn;
   }
@@ -1478,12 +1526,8 @@ class FeedrionMoviesCard extends FeedrionBaseCard {
       }
       clearTimeout(timer);
       btn.disabled = true;
-      this._hass.callService("feedrion", "mark_movie_watched", { movie_id: Number(m.movie_id) })
-        .catch(() => {
-          btn.disabled = false;
-          btn.classList.remove("armed");
-          btn.textContent = t(this._hass, "watched");
-        });
+      callForEntity(this._hass, this._entity, "mark_movie_watched", { movie_id: Number(m.movie_id) })
+        .catch(() => failedButton(this._hass, btn));
     });
     return btn;
   }
@@ -1551,14 +1595,14 @@ class FeedrionWeatherCard extends FeedrionBaseCard {
     this._resubscribe();
   }
 
-  /** The configured city, or — when none is given, or it no longer exists
-   * (renamed, removed, an example copied from the README) — the first
-   * Feedrion city: a card never stays on "not found" while a city is there. */
+  /** The configured city; with none configured, the first Feedrion city.
+   * A city chosen explicitly that no longer exists shows « not found »
+   * rather than another city — maybe another account's. */
   get _entity() {
     const wanted = this._config.entity;
-    if (wanted && this._state(wanted)) return wanted;
+    if (wanted) return wanted;
     const ids = feedrionEntities(this._hass, (id) => id.startsWith("weather."));
-    return ids[0] || wanted || null;
+    return ids[0] || null;
   }
 
   set hass(hass) {
@@ -1586,32 +1630,46 @@ class FeedrionWeatherCard extends FeedrionBaseCard {
     return WEATHER_CSS;
   }
 
+  /** Ends the current subscription. Its generation moves on: a message, or
+   * a failure, that the old subscription delivers later is dropped. */
   _unsubscribe() {
+    this._subscription = (this._subscription || 0) + 1;
     if (this._unsub) {
       const unsub = this._unsub;
       this._unsub = null;
       Promise.resolve(unsub).then((fn) => typeof fn === "function" && fn()).catch(() => {});
     }
     this._subscribedTo = null;
+    this._subscribedOn = null;
   }
 
   _resubscribe() {
     const type = this._config.forecast === "hourly" ? "hourly" : "daily";
     const entity = this._entity;
     const wanted = this._config.forecast === "none" || !entity ? null : `${entity}|${type}`;
-    if (!this.isConnected || !this._hass || !this._hass.connection || wanted === this._subscribedTo) return;
+    if (!this.isConnected || !this._hass || !this._hass.connection) return;
+    const connection = this._hass.connection;
+    // The same place on the same connection: nothing to do. A new connection
+    // (Home Assistant reconnected) subscribes again.
+    if (wanted === this._subscribedTo && connection === this._subscribedOn) return;
     this._unsubscribe();
     this._forecast = null;
     if (!wanted) return;
+    const generation = this._subscription;
     this._subscribedTo = wanted;
-    this._unsub = this._hass.connection.subscribeMessage(
+    this._subscribedOn = connection;
+    this._unsub = connection.subscribeMessage(
       (msg) => {
+        if (generation !== this._subscription) return;
         this._forecast = { type, items: (msg && msg.forecast) || [] };
         this._render();
       },
       { type: "weather/subscribe_forecast", forecast_type: type, entity_id: entity },
     ).catch(() => {
-      this._subscribedTo = null;
+      if (generation === this._subscription) {
+        this._subscribedTo = null;
+        this._subscribedOn = null;
+      }
       return null;
     });
   }
@@ -2050,6 +2108,7 @@ if (typeof customElements !== "undefined") {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     STRINGS, t, safeUrl, episodeCode, airDate, groupUpcoming, airLabel, episodeLine, movieLine,
+    entryIdOf, callForEntity,
     releaseLabel, weatherSky,
     weatherIcon, changeLabel, deg, entityLabel, CARDS: CARDS.map((c) => c[0]),
   };

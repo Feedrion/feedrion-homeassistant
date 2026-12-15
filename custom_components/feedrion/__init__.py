@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
@@ -23,7 +24,7 @@ from .const import (
     DOMAIN,
     EVENTS_INTERVAL,
 )
-from .coordinator import FeedrionCoordinator, FeedrionEvents, StocksCoordinator
+from .coordinator import FeedrionCoordinator, FeedrionEvents, StocksCoordinator, premium_issue_id
 from .services import async_setup_services
 
 PLATFORMS: list[Platform] = [
@@ -98,11 +99,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: FeedrionConfigEntry) -> 
 
     stocks = StocksCoordinator(hass, entry, coordinator)
     if stocks.enabled:
-        await stocks.async_refresh()
+        # In the background: a slow provider (up to 20 s a symbol) must not
+        # hold the whole integration's start; the sensors show the quotes
+        # as they come.
+        entry.async_create_background_task(hass, stocks.async_refresh(), f"{DOMAIN}_stocks_first_refresh")
 
     events = FeedrionEvents(hass, entry, client)
     await events.poll()
     entry.async_on_unload(async_track_time_interval(hass, events.poll, EVENTS_INTERVAL))
+    entry.async_on_unload(events.close)
 
     entry.runtime_data = FeedrionRuntime(client, coordinator, events, stocks, dict(entry.options))
     entry.async_on_unload(entry.add_update_listener(_reload_on_options))
@@ -123,6 +128,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: FeedrionConfigEntry) ->
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Removing the integration signs this Home Assistant out of Feedrion."""
+    ir.async_delete_issue(hass, DOMAIN, premium_issue_id(entry.entry_id))
     client = FeedrionClient(
         async_get_clientsession(hass),
         entry.data.get(CONF_API_URL, DEFAULT_API_URL),

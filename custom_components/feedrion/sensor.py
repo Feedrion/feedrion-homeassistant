@@ -86,11 +86,14 @@ class _ValueSensor(FeedrionEntity, SensorEntity):
         *, translation_key: str | None = None, name: str | None = None, icon: str | None = None,
         unit: str | None = None, attrs: Callable[[dict], dict] | None = None,
         state_class: SensorStateClass | None = SensorStateClass.MEASUREMENT,
-        device_class: SensorDeviceClass | None = None,
+        device_class: SensorDeviceClass | None = None, account: bool = False,
     ) -> None:
         super().__init__(coordinator, entry_id, key)
         self._value = value
         self._attrs = attrs
+        # The cards' « Watched » button acts for the account of the entity it
+        # shows: with two accounts, the action names this one.
+        self._account = entry_id if account else None
         if translation_key:
             self._attr_translation_key = translation_key
         if name:
@@ -128,7 +131,9 @@ class _ValueSensor(FeedrionEntity, SensorEntity):
         if not self._attrs:
             return None
         attrs = self._eval(self._attrs)
-        return None if attrs is _MISSING else attrs
+        if attrs is _MISSING:
+            return None
+        return {**attrs, "config_entry_id": self._account} if self._account else attrs
 
 
 _MISSING = object()
@@ -170,6 +175,7 @@ def _fixed_sensors(c: FeedrionCoordinator, eid: str) -> list[SensorEntity]:
                 "shows_to_watch": tv(d).get("shows_to_watch"),
                 "next": [_episode(e) for e in d["to_watch"][:MAX_EPISODE_ATTRS]],
             },
+            account=True,
         ),
         _ValueSensor(
             c, eid, "next_episode",
@@ -186,6 +192,7 @@ def _fixed_sensors(c: FeedrionCoordinator, eid: str) -> list[SensorEntity]:
             lambda d: movies(d)["to_watch"] if movies(d) and movies(d).get("enabled") else _MISSING,
             translation_key="movies_to_watch", icon="mdi:movie-open-play", unit="movies",
             attrs=lambda d: {"movies": [_movie(m) for m in d["movies_to_watch"][:MAX_EPISODE_ATTRS]]},
+            account=True,
         ),
         _ValueSensor(
             c, eid, "next_movie",
@@ -273,6 +280,13 @@ class PersonalStockSensor(FeedrionEntity, SensorEntity):
         self._attr_native_unit_of_measurement = stock.get("currency")
 
     @property
+    def available(self) -> bool:
+        # Removed from My stocks: unavailable rather than frozen on its last
+        # price. A list not known right now (Feedrion unreachable) keeps it.
+        coordinator: StocksCoordinator = self.coordinator  # type: ignore[assignment]
+        return super().available and coordinator.listed(self._stock["id"]) is not False
+
+    @property
     def native_value(self) -> float | None:
         quote = (self.coordinator.data or {}).get(self._stock["id"])
         return quote.price if quote else None
@@ -288,6 +302,8 @@ class PersonalStockSensor(FeedrionEntity, SensorEntity):
             "change_pct": quote.change_pct if quote else None,
             "as_of": quote.as_of.isoformat() if quote and quote.as_of else None,
             "error": coordinator.errors.get(self._stock["id"]),
+            "fetched_at": fetched.isoformat() if (fetched := coordinator.fetched_at.get(self._stock["id"])) else None,
+            "stale": coordinator.stale(self._stock["id"]),
         }
 
 

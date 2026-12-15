@@ -45,14 +45,14 @@
         "data_description": {
           "feeds": "50 at most. Only these feeds fire feedrion_new_article.",
           "stock_provider": "Feedrion never relays share prices: Home Assistant quotes My stocks itself, with your own free key, straight from the provider.",
-          "stock_api_key": "Kept in Home Assistant and sent to that provider only.",
+          "stock_api_key": "Kept in Home Assistant and sent to that provider only. Never shown again: leave empty to keep the current key. Changing provider needs that provider's key.",
           "stock_interval_minutes": "Never below the free plan's floor (Twelve Data 15, EODHD 60, Alpha Vantage 180). Home Assistant spends at most half your daily allowance; the phone spends the rest."
         }
       }
     },
     "error": {
       "too_many_feeds": "50 feeds at most.",
-      "key_required": "A key is needed for this provider.",
+      "key_required": "A key for this provider is needed (a new provider needs its own key).",
       "cannot_connect": "Feedrion could not be reached: the feed list is empty."
     }
   },

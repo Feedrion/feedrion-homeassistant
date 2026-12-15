@@ -65,7 +65,7 @@ the entities above: a card never calls Feedrion.
 | `custom:feedrion-tv-card` | Episodes to watch: the show's background and poster behind each row, episodes left (`mode: upcoming` turns it into the next card) |
 | `custom:feedrion-upcoming-card` | Upcoming episodes: air date and time, one show's episodes of the same day grouped |
 | `custom:feedrion-movies-card` | Movies to watch, with the film's background and poster (`mode: upcoming` lists the coming releases and their day; `show_watched_button` adds a two-tap « Watched ») |
-| `custom:feedrion-weather-card` | A `weather.feedrion_…` city on a sky that follows the weather, ↑ max ↓ min, the next days (or hours); without `entity` (or if it no longer exists), your first city |
+| `custom:feedrion-weather-card` | A `weather.feedrion_…` city on a sky that follows the weather, ↑ max ↓ min, the next days (or hours); without `entity`, your first city (a city chosen that no longer exists shows « not found », never another city) |
 | `custom:feedrion-markets-card` | Currency pairs and My stocks, price and change; `rotate: true` turns one at a time like the phone row |
 | `custom:feedrion-articles-card` | The newest unread articles, with images; anti-spoil titles stay masked (`source: saved` or `alerts` for the next two) |
 | `custom:feedrion-saved-card` | Your Saved articles (read later) |

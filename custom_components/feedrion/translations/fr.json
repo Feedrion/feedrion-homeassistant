@@ -45,14 +45,14 @@
         "data_description": {
           "feeds": "50 au plus. Seuls ces flux déclenchent feedrion_new_article.",
           "stock_provider": "Feedrion ne relaie jamais de cours d'actions : Home Assistant cote « Mes actions » lui-même, avec votre propre clé gratuite, directement chez le fournisseur.",
-          "stock_api_key": "Gardée dans Home Assistant et envoyée à ce seul fournisseur.",
+          "stock_api_key": "Gardée dans Home Assistant et envoyée à ce seul fournisseur. Jamais réaffichée : laissez vide pour garder la clé actuelle. Un changement de fournisseur demande la clé de ce fournisseur.",
           "stock_interval_minutes": "Jamais sous le plancher du plan gratuit (Twelve Data 15, EODHD 60, Alpha Vantage 180). Home Assistant dépense au plus la moitié de votre allocation du jour ; le téléphone dépense le reste."
         }
       }
     },
     "error": {
       "too_many_feeds": "50 flux au plus.",
-      "key_required": "Une clé est nécessaire pour ce fournisseur.",
+      "key_required": "Une clé est nécessaire pour ce fournisseur (un nouveau fournisseur demande sa propre clé).",
       "cannot_connect": "Feedrion est injoignable : la liste des flux est vide."
     }
   },
