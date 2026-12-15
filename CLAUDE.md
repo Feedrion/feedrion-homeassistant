@@ -48,7 +48,11 @@ Tests in `tests/` with
   only learns where to start.
 - **Share prices never come from Feedrion.** Quotes are fetched here with the
   reader's own key, at most half of the free daily allowance, never below the
-  free plan's floor. The key is sent to that provider only.
+  free plan's floor. The key is sent to that provider only. The allowance is
+  one budget per provider and key (`StockBudget`, a hash of the key, never
+  the key), shared by every entry and saved across restarts; a call is
+  reserved before it is made. Quote errors are closed codes, never the
+  provider's text.
 - **Masked stays masked**: anti-spoil titles reach sensors, events and the
   briefing already masked; never "unmask" anything locally.
 - **Cards read entities, never Feedrion**: what they draw must already be in
