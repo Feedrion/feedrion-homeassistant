@@ -14,6 +14,15 @@ message and comment as if it already were.
 - Self-hosted runner labels in a workflow: CI reads `CI_RUNS_ON` (repository
   variable), defaulting to GitHub-hosted. See `docs/PUBLISHING.md`.
 
+## Audits and code reviews
+Never commit, push, or open a pull request or issue containing a code audit or
+review report (a `CODE_REVIEW.md`, an audit branch, a PR body or comment that
+lists unfixed defects, reproduction tests for them) without the owner's
+explicit authorization for that publication. The repository is public: an
+audit published before its fixes lists the weaknesses for anyone. Keep such a
+report outside the repository and hand it to the owner; ship the fixes, with
+their tests, in ordinary commits.
+
 ## Layout
 `custom_components/feedrion/`: `api.py` (client, token rotation persisted to
 the config entry), `config_flow.py` (device-code pairing, options),
